@@ -4,7 +4,9 @@
 -include .env
 export
 
-PY_SRC := src tests
+PY_SRC := src tests app
+# Streamlit widget colours, generated from the design tokens (see app/theme.py).
+THEME_FLAGS = $(shell uv run python -m app.theme)
 
 # LightGBM's macOS wheel links against libomp but does not ship it. If Homebrew's libomp is
 # not installed, point the dynamic loader at the identical copy bundled inside scikit-learn.
@@ -17,7 +19,7 @@ ifeq ($(shell uname -s),Darwin)
   endif
 endif
 
-.PHONY: help setup info download data profile train report explain test lint format clean
+.PHONY: help setup info download data profile train report explain app test lint format clean
 
 help:  ## Show this help
 	@grep -E '^[a-z0-9-]+:.*## ' $(firstword $(MAKEFILE_LIST)) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -46,6 +48,9 @@ report:  ## Rebuild reports/results.md and figures from the last training run
 
 explain:  ## Print reason codes for the five highest-risk test customers
 	$(RUN) python -m credit_risk explain
+
+app:  ## Start the dashboard on http://localhost:8501
+	$(RUN) python -m streamlit run app/streamlit_app.py $(THEME_FLAGS)
 
 test:  ## Run the tests (no download needed)
 	$(RUN) python -m pytest

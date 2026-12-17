@@ -51,7 +51,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "N", "RUF"]
 
 [tool.mypy]
 python_version = "3.12"
-files = ["src", "tests"]
+files = ["src", "tests", "app"]
 strict = true
 # lightgbm, shap, fairlearn, sklearn and plotly ship partial or no type hints.
 ignore_missing_imports = true

@@ -4,8 +4,8 @@ A credit default model built the way a bank would need it: evaluated properly on
 data, with a decision threshold chosen from the cost of each kind of mistake, an explanation
 for every decision, and a check that the model treats groups of customers fairly.
 
-> Status: data, model, threshold tuning, SHAP reason codes and the fairness audit are done.
-> The dashboard follows in the next milestone.
+> Status: data, model, threshold tuning, SHAP reason codes, fairness audit and dashboard are
+> done. Final write-up of results follows.
 
 ## The problem
 
@@ -52,6 +52,7 @@ flowchart LR
     FAIR --> ART
     LR --> ART
     ART -->|report.py| REP[reports/results.md + figures]
+    ART -->|read only| APP[Streamlit dashboard<br/>app/]
 ```
 
 ## Method
@@ -74,8 +75,8 @@ flowchart LR
 
 ## Tech stack
 
-Python 3.12 managed with uv, pandas, scikit-learn, LightGBM, SHAP, fairlearn, matplotlib, ruff,
-mypy and pytest.
+Python 3.12 managed with uv, pandas, scikit-learn, LightGBM, SHAP, fairlearn, matplotlib,
+Streamlit and Plotly, ruff, mypy and pytest.
 
 ## Run it locally
 
@@ -86,7 +87,25 @@ make data      # download (5.5 MB), clean and validate the UCI dataset
 make profile   # class balance and default rate per group
 make train     # train, tune, explain, audit; writes artifacts/ and reports/results.md (~10 s)
 make explain   # reason codes for the five highest-risk test customers
+make app       # dashboard on http://localhost:8501
 ```
+
+## Dashboard
+
+`make app` opens a Streamlit dashboard that reads the saved run (it never retrains). The
+threshold slider and the two cost inputs in the sidebar drive every tab:
+
+- **Overview**: PR-AUC for both models against the no-skill line, recall and precision at the
+  current threshold, the precision-recall curve and the top SHAP drivers.
+- **Threshold**: missed defaults, declined good customers and cost per customer as the slider
+  moves, with the trade-off and cost curves.
+- **Explain a customer**: pick any test customer to see their risk, the decision, the main
+  reasons pushing risk up, what counts in their favour, and a SHAP contribution chart.
+- **Fairness**: per-group flag rate, true and false positive rates for sex, age band or marital
+  status, recomputed live at the current threshold.
+
+The palette (mint, purple, mango) lives in `src/credit_risk/theme.py`; the dashboard CSS, the
+Plotly charts, the Streamlit theme flags and the report figures all read from that one file.
 
 On macOS, LightGBM needs the OpenMP runtime. If `brew install libomp` has not been done, the
 Makefile points LightGBM at the copy that ships inside scikit-learn, so use the `make` targets
@@ -99,5 +118,4 @@ against 0.524 for logistic regression and 0.221 for no skill.
 
 ## Next steps
 
-Planned: an interactive dashboard for threshold tuning, per-customer explanations and the
-fairness view.
+Planned: write up the findings and the limitations.

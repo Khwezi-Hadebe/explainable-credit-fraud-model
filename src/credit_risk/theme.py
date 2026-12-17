@@ -22,6 +22,14 @@ WHITE = "#FFFFFF"
 FONT_HEADING = "Space Grotesk"
 FONT_BODY = "Inter"
 
+
+def rgba(hex_colour: str, alpha: float) -> str:
+    """A token colour with transparency, for glass surfaces, glows and fills."""
+    value = hex_colour.lstrip("#")
+    red, green, blue = (int(value[i : i + 2], 16) for i in (0, 2, 4))
+    return f"rgba({red}, {green}, {blue}, {alpha})"
+
+
 # Series colours: the model under review is purple, the baseline a lighter purple, and the
 # highlight (chosen threshold, selected customer) mango.
 MODEL_COLOURS = {"lightgbm": PURPLE, "logistic": PURPLE_TINT}
