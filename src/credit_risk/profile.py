@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from credit_risk.data import AGE_LABELS, SENSITIVE, TARGET
+from credit_risk.data import SENSITIVE, TARGET, level_order
 from credit_risk.markdown import markdown_table
 
 
@@ -13,16 +13,9 @@ def default_rate_by(df: pd.DataFrame, column: str) -> pd.DataFrame:
     grouped = df.groupby(column, observed=True)[TARGET]
     return (
         pd.DataFrame({"customers": grouped.size(), "default_rate": grouped.mean().round(4)})
-        .sort_index(key=_level_order)
+        .sort_index(key=lambda levels: level_order(column, levels))
         .reset_index()
     )
-
-
-def _level_order(levels: pd.Index) -> pd.Index:
-    """Age bands sort youngest first; every other column sorts alphabetically."""
-    if levels.name == "age_band":
-        return pd.Index([AGE_LABELS.index(level) for level in levels])
-    return levels
 
 
 def profile_markdown(df: pd.DataFrame) -> str:

@@ -43,6 +43,13 @@ AGE_BINS = [0, 29, 39, 49, 200]
 AGE_LABELS = ["under_30", "30_39", "40_49", "50_plus"]
 
 
+def level_order(column: str, levels: pd.Index) -> pd.Index:
+    """Sort key for group levels: age bands youngest first, everything else alphabetically."""
+    if column == "age_band":
+        return pd.Index([AGE_LABELS.index(level) for level in levels])
+    return levels
+
+
 class DataValidationError(ValueError):
     """The data does not meet the expectations the model relies on."""
 

@@ -4,8 +4,8 @@ A credit default model built the way a bank would need it: evaluated properly on
 data, with a decision threshold chosen from the cost of each kind of mistake, an explanation
 for every decision, and a check that the model treats groups of customers fairly.
 
-> Status: data ingestion and validation are done. The model, explanations, fairness audit and
-> dashboard follow in the next milestones.
+> Status: data, model, threshold tuning, SHAP reason codes and the fairness audit are done.
+> The dashboard follows in the next milestone.
 
 ## The problem
 
@@ -32,18 +32,50 @@ There is no public South African loan-level dataset with this detail; credit bur
 protected by the National Credit Act and POPIA. The Taiwanese data has the same shape as a local
 card book (limit, monthly status, balance, payment), so the method carries over.
 
-`make data` downloads the zip, extracts only the expected spreadsheet, renames columns, decodes
-categories and validates the result (no missing values, unique IDs, valid target, ages 18 to
-100, repayment codes -2 to 9) before writing `data/processed/credit_default_clean.parquet`.
-`make profile` writes [reports/data_profile.md](reports/data_profile.md).
-
 Sex, age and marital status are never used as model features. They are kept only for the
 fairness audit.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    UCI[(UCI zip)] -->|download.py| RAW[data/raw .xls]
+    RAW -->|data.py: clean + validate| CLEAN[data/processed parquet]
+    CLEAN -->|split 60/20/20| SPLIT{train / valid / test}
+    SPLIT -->|features.py| FEAT[feature matrix<br/>no sensitive attributes]
+    FEAT --> LR[Logistic regression baseline]
+    FEAT --> GBM[LightGBM<br/>early stopping on valid PR-AUC]
+    GBM -->|valid set| THR[evaluation.py<br/>cost-optimal threshold]
+    GBM -->|test set| SHAP[explain.py<br/>TreeSHAP reason codes]
+    THR --> FAIR[fairness.py<br/>fairlearn MetricFrame]
+    SHAP --> ART[(artifacts/)]
+    FAIR --> ART
+    LR --> ART
+    ART -->|report.py| REP[reports/results.md + figures]
+```
+
+## Method
+
+1. **Split** stratified 60/20/20. Validation is used for early stopping and for picking the
+   threshold; the test set is only scored once.
+2. **Models.** Standardised logistic regression as the baseline, LightGBM as the challenger.
+   Neither is re-weighted for imbalance; the threshold handles that instead, and the
+   probabilities stay meaningful.
+3. **Threshold.** For every threshold from 0.02 to 0.98 I compute the expected cost per customer
+   on the validation set, with a missed default costing 5 and a wrongly declined good customer
+   costing 1 (set in `.env`). The cheapest threshold wins. I also report what happens at 0.5 and
+   at the F1-optimal threshold, plus a sensitivity table over cost ratios.
+4. **Explanations.** Exact TreeSHAP values for every test customer, turned into plain-language
+   reason codes ("Repayment status, Sep = 2 months late") like adverse-action reasons.
+5. **Fairness.** At the chosen threshold, per-group flag rate, true positive rate and false
+   positive rate for sex, age band and marital status, with demographic parity and equalised
+   odds differences. A flag-rate ratio under 0.8 marks a group for review. Groups under 100
+   customers are shown but kept out of the headline gaps.
+
 ## Tech stack
 
-Python 3.12 managed with uv, pandas, scikit-learn, LightGBM, SHAP, fairlearn, ruff, mypy and
-pytest.
+Python 3.12 managed with uv, pandas, scikit-learn, LightGBM, SHAP, fairlearn, matplotlib, ruff,
+mypy and pytest.
 
 ## Run it locally
 
@@ -52,8 +84,20 @@ make setup     # install dependencies into .venv and create .env
 make test      # run the tests (synthetic data, no download needed)
 make data      # download (5.5 MB), clean and validate the UCI dataset
 make profile   # class balance and default rate per group
+make train     # train, tune, explain, audit; writes artifacts/ and reports/results.md (~10 s)
+make explain   # reason codes for the five highest-risk test customers
 ```
+
+On macOS, LightGBM needs the OpenMP runtime. If `brew install libomp` has not been done, the
+Makefile points LightGBM at the copy that ships inside scikit-learn, so use the `make` targets
+rather than calling `uv run` directly.
+
+## Results so far
+
+See [reports/results.md](reports/results.md). On the test set LightGBM reaches PR-AUC 0.579
+against 0.524 for logistic regression and 0.221 for no skill.
 
 ## Next steps
 
-Planned: train and tune the model, add SHAP reason codes and a fairness audit, then a dashboard.
+Planned: an interactive dashboard for threshold tuning, per-customer explanations and the
+fairness view.

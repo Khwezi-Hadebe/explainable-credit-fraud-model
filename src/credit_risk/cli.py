@@ -5,10 +5,13 @@ from __future__ import annotations
 import argparse
 from collections.abc import Callable, Sequence
 
-from credit_risk import data
+from credit_risk import artifacts, data
 from credit_risk.config import DATASET_URL, Settings
 from credit_risk.download import download_dataset
+from credit_risk.explain import reason_codes
 from credit_risk.profile import profile_markdown
+from credit_risk.report import write_report
+from credit_risk.train import run_training
 
 
 def cmd_info(settings: Settings) -> None:
@@ -41,11 +44,50 @@ def cmd_profile(settings: Settings) -> None:
     print(report)
 
 
+def cmd_train(settings: Settings) -> None:
+    result = run_training(settings)
+    lgbm = result.metrics["models"]["lightgbm"]
+    chosen = lgbm["test_decisions"]["cost_optimal"]
+    print(
+        f"LightGBM test PR-AUC {lgbm['test']['pr_auc']:.3f} "
+        f"(logistic {result.metrics['models']['logistic']['test']['pr_auc']:.3f}, "
+        f"no skill {lgbm['test']['prevalence']:.3f})"
+    )
+    print(
+        f"Threshold {chosen['threshold']:.2f}: precision {chosen['precision']:.2f}, "
+        f"recall {chosen['recall']:.2f}, flag rate {chosen['flag_rate']:.2f}"
+    )
+    for group in result.fairness:
+        flag = "  <- review" if group.needs_review else ""
+        print(f"Fairness {group.attribute:<15} flag-rate ratio {group.flag_rate_ratio:.2f}{flag}")
+    write_report(artifacts.load_run(settings.artifacts_dir), settings.reports_dir)
+    print(f"Artifacts in {settings.artifacts_dir}, report in {settings.reports_dir}/results.md")
+
+
+def cmd_report(settings: Settings) -> None:
+    path = write_report(artifacts.load_run(settings.artifacts_dir), settings.reports_dir)
+    print(f"Report written to {path}")
+
+
+def cmd_explain(settings: Settings) -> None:
+    """Print reason codes for the five highest-risk customers in the test set."""
+    run = artifacts.load_run(settings.artifacts_dir)
+    top = run.scored_test["score_lightgbm"].nlargest(5).index
+    for position in top:
+        row = run.scored_test.iloc[position]
+        print(f"Customer {int(row['customer_id'])}: predicted risk {row['score_lightgbm']:.2f}")
+        for reason in reason_codes(run.shap_test.iloc[position], row):
+            print(f"  + {reason.description} = {reason.value:,.2f} (impact {reason.impact:+.2f})")
+
+
 COMMANDS: dict[str, tuple[Callable[[Settings], None], str]] = {
     "info": (cmd_info, "Show configured folders, seed and error costs"),
     "download": (cmd_download, "Download the UCI credit default dataset into data/raw"),
     "prepare": (cmd_prepare, "Clean and validate the raw data and save it as Parquet"),
     "profile": (cmd_profile, "Write class balance and group default rates to reports/"),
+    "train": (cmd_train, "Train both models, tune the threshold, run SHAP and the fairness audit"),
+    "report": (cmd_report, "Rebuild reports/results.md and figures from the saved run"),
+    "explain": (cmd_explain, "Print reason codes for the highest-risk test customers"),
 }
 
 
