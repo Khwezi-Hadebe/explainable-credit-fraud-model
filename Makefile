@@ -14,7 +14,7 @@ ifeq ($(shell uname -s),Darwin)
   endif
 endif
 
-.PHONY: help setup info test lint format clean
+.PHONY: help setup info download data profile test lint format clean
 
 help:  ## Show this help
 	@grep -E '^[a-z0-9-]+:.*## ' $(firstword $(MAKEFILE_LIST)) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -25,6 +25,15 @@ setup:  ## Install Python 3.12 dependencies and create .env
 
 info:  ## Show configured folders, seed and error costs
 	uv run credit-risk info
+
+download:  ## Download the UCI credit default dataset into data/raw
+	uv run credit-risk download
+
+data: download  ## Download, clean and validate the data (writes data/processed)
+	uv run credit-risk prepare
+
+profile:  ## Write class balance and default rate per group to reports/data_profile.md
+	uv run credit-risk profile
 
 test:  ## Run the tests (no download needed)
 	uv run pytest
