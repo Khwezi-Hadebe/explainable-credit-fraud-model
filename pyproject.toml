@@ -1,0 +1,68 @@
+[project]
+name = "credit-risk"
+version = "0.1.0"
+description = "Explainable credit default model: imbalanced-data evaluation, cost-based threshold tuning, SHAP reason codes and a fairness audit across groups."
+authors = [{ name = "Ziyanda Hadebe" }]
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fairlearn==0.15.0",
+    "joblib==1.6.0",
+    "lightgbm==4.7.0",
+    "matplotlib==3.11.2",
+    "pandas==3.1.2",
+    "plotly==7.2.0",
+    "pyarrow==26.0.1",
+    "requests==2.34.2",
+    "scikit-learn==1.10.0",
+    "shap==0.54.1",
+    "streamlit==1.68.0",
+    "xlrd==2.0.2",
+]
+
+[project.scripts]
+credit-risk = "credit_risk.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy==2.5.0",
+    "pandas-stubs==3.1.2.261202",
+    "pytest==9.2.0",
+    "ruff==0.17.7",
+    "types-requests==2.33.0.20261030",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "N", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# The CSS block reads better with one rule per line than wrapped at 100 characters.
+"app/theme.py" = ["E501"]
+# Upper-case X for feature matrices is the scikit-learn convention.
+"**/*.py" = ["N803", "N806"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src", "tests"]
+strict = true
+# lightgbm, shap, fairlearn, sklearn and plotly ship partial or no type hints.
+ignore_missing_imports = true
+disallow_untyped_calls = false
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_decorators = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning", "ignore::UserWarning"]
